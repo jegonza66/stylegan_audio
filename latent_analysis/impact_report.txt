@@ -1,0 +1,63 @@
+LATENT DIMENSION IMPACT ANALYSIS REPORT
+==================================================
+
+TOP 50 MOST IMPACTFUL DIMENSIONS:
+------------------------------
+ 1. Dimension 440:   499.62
+ 2. Dimension  60:   496.81
+ 3. Dimension   0:   490.36
+ 4. Dimension 130:   457.86
+ 5. Dimension 370:   449.35
+ 6. Dimension 270:   447.28
+ 7. Dimension 310:   445.14
+ 8. Dimension 280:   440.12
+ 9. Dimension 480:   430.75
+10. Dimension 330:   413.78
+11. Dimension 410:   409.82
+12. Dimension  90:   369.24
+13. Dimension 210:   363.88
+14. Dimension  30:   348.98
+15. Dimension 510:   338.19
+16. Dimension 110:   333.85
+17. Dimension  10:   328.32
+18. Dimension  70:   324.16
+19. Dimension 430:   320.25
+20. Dimension  50:   312.55
+21. Dimension 160:   311.75
+22. Dimension 230:   307.45
+23. Dimension 450:   302.51
+24. Dimension 140:   299.69
+25. Dimension 390:   298.31
+26. Dimension 360:   293.27
+27. Dimension 100:   286.14
+28. Dimension 220:   284.10
+29. Dimension 340:   267.69
+30. Dimension 300:   249.77
+31. Dimension 200:   237.79
+32. Dimension 350:   235.45
+33. Dimension 460:   227.18
+34. Dimension 170:   218.16
+35. Dimension 490:   212.18
+36. Dimension 380:   205.70
+37. Dimension 150:   202.45
+38. Dimension 290:   186.67
+39. Dimension  80:   183.87
+40. Dimension 420:   175.28
+41. Dimension 250:   171.24
+42. Dimension 320:   167.14
+43. Dimension 240:   138.12
+44. Dimension 470:   137.58
+45. Dimension  20:   133.33
+46. Dimension 500:   127.39
+47. Dimension 260:   107.49
+48. Dimension 180:   102.67
+49. Dimension 120:    80.36
+50. Dimension  40:    73.36
+
+STATISTICS:
+------------------------------
+Total dimensions analyzed: 52
+Mean impact score: 275.31
+Std deviation: 124.30
+Max impact score: 499.62 (Dimension 440)
+Min impact score: 13.41 (Dimension 190)

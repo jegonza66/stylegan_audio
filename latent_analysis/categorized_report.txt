@@ -1,0 +1,32 @@
+SPATIAL vs STYLISTIC LATENT DIMENSION ANALYSIS
+============================================================
+
+SUMMARY:
+--------------------
+Spatial dimensions (cause movement):      28
+Stylistic dimensions (cause style changes): 3
+Mixed dimensions:                         21
+
+TOP 20 STYLISTIC DIMENSIONS (BEST FOR AUDIO):
+--------------------------------------------------
+ 1. Dim 440: Impact= 499.6, Stylistic=   0.9, Spatial=   0.5
+ 2. Dim  60: Impact= 496.8, Stylistic=   0.8, Spatial=   0.6
+ 3. Dim   0: Impact= 490.4, Stylistic=   0.8, Spatial=   0.5
+
+SPATIAL DIMENSIONS TO AVOID:
+------------------------------
+Dim 450: Spatial=   0.5, Stylistic=   0.3, Impact= 302.5
+Dim 230: Spatial=   0.5, Stylistic=   0.3, Impact= 307.5
+Dim 100: Spatial=   0.5, Stylistic=   0.3, Impact= 286.1
+Dim 220: Spatial=   0.5, Stylistic=   0.3, Impact= 284.1
+Dim 340: Spatial=   0.5, Stylistic=   0.2, Impact= 267.7
+Dim 350: Spatial=   0.4, Stylistic=   0.2, Impact= 235.4
+Dim 300: Spatial=   0.4, Stylistic=   0.2, Impact= 249.8
+Dim 200: Spatial=   0.4, Stylistic=   0.2, Impact= 237.8
+Dim 460: Spatial=   0.4, Stylistic=   0.2, Impact= 227.2
+Dim 170: Spatial=   0.4, Stylistic=   0.2, Impact= 218.2
+Dim 380: Spatial=   0.4, Stylistic=   0.2, Impact= 205.7
+Dim 490: Spatial=   0.4, Stylistic=   0.2, Impact= 212.2
+Dim 150: Spatial=   0.4, Stylistic=   0.1, Impact= 202.5
+Dim 290: Spatial=   0.3, Stylistic=   0.1, Impact= 186.7
+Dim  80: Spatial=   0.3, Stylistic=   0.1, Impact= 183.9
