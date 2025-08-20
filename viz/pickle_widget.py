@@ -74,6 +74,17 @@ class PickleWidget:
     def __call__(self, show=True):
         viz = self.viz
         recent_pkls = [pkl for pkl in self.recent_pkls if pkl != self.user_pkl]
+        
+        # Add checkpoint models to recent list
+        checkpoint_pkls = []
+        checkpoints_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'checkpoints')
+        if os.path.isdir(checkpoints_dir):
+            for entry in os.scandir(checkpoints_dir):
+                if entry.is_file() and entry.name.endswith('.pkl'):
+                    checkpoint_path = os.path.join(checkpoints_dir, entry.name)
+                    if checkpoint_path not in recent_pkls and checkpoint_path != self.user_pkl:
+                        checkpoint_pkls.append(checkpoint_path)
+        
         if show:
             imgui.text('Pickle')
             imgui.same_line(viz.label_w)
@@ -87,7 +98,7 @@ class PickleWidget:
             if imgui.is_item_hovered() and not imgui.is_item_active() and self.user_pkl != '':
                 imgui.set_tooltip(self.user_pkl)
             imgui.same_line()
-            if imgui_utils.button('Recent...', width=viz.button_w, enabled=(len(recent_pkls) != 0)):
+            if imgui_utils.button('Recent...', width=viz.button_w, enabled=(len(recent_pkls) != 0 or len(checkpoint_pkls) != 0)):
                 imgui.open_popup('recent_pkls_popup')
             imgui.same_line()
             if imgui_utils.button('Browse...', enabled=len(self.search_dirs) > 0, width=-1):
@@ -96,10 +107,25 @@ class PickleWidget:
                 self.browse_refocus = True
 
         if imgui.begin_popup('recent_pkls_popup'):
-            for pkl in recent_pkls:
-                clicked, _state = imgui.menu_item(pkl)
-                if clicked:
-                    self.load(pkl, ignore_errors=True)
+            # Show recently used models first
+            if len(recent_pkls) > 0:
+                imgui.text('Recently Used:')
+                imgui.separator()
+                for pkl in recent_pkls:
+                    clicked, _state = imgui.menu_item(os.path.basename(pkl))
+                    if clicked:
+                        self.load(pkl, ignore_errors=True)
+                
+            # Show checkpoint models
+            if len(checkpoint_pkls) > 0:
+                if len(recent_pkls) > 0:
+                    imgui.separator()
+                imgui.text('Available Checkpoints:')
+                imgui.separator()
+                for pkl in sorted(checkpoint_pkls, key=lambda x: os.path.basename(x)):
+                    clicked, _state = imgui.menu_item(os.path.basename(pkl))
+                    if clicked:
+                        self.load(pkl, ignore_errors=True)
             imgui.end_popup()
 
         if imgui.begin_popup('browse_pkls_popup'):
@@ -138,6 +164,15 @@ class PickleWidget:
         items = []
         run_regex = re.compile(r'\d+-.*')
         pkl_regex = re.compile(r'network-snapshot-\d+\.pkl')
+        
+        # Add checkpoints folder models to the list
+        checkpoints_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'checkpoints')
+        if os.path.isdir(checkpoints_dir):
+            for entry in os.scandir(checkpoints_dir):
+                if entry.is_file() and entry.name.endswith('.pkl'):
+                    items.append(
+                        dnnlib.EasyDict(type='pkl', name=f'[Checkpoint] {entry.name}', path=os.path.join(checkpoints_dir, entry.name)))
+        
         for parent in set(parents):
             if os.path.isdir(parent):
                 for entry in os.scandir(parent):
