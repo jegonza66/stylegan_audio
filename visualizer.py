@@ -17,6 +17,7 @@ from gui_utils import imgui_window
 from gui_utils import imgui_utils
 from gui_utils import gl_utils
 from gui_utils import text_utils
+from gui_utils import viz_window
 from viz import renderer
 from viz import pickle_widget
 from viz import latent_widget
@@ -32,7 +33,18 @@ from viz import equivariance_widget
 
 class Visualizer(imgui_window.ImguiWindow):
     def __init__(self, capture_dir=None):
-        super().__init__(title='GAN Visualizer', window_width=1920, window_height=1080)
+        super().__init__(title='GAN Visualizer - Controls', window_width=1200, window_height=1000)
+
+        # Create separate visualization window
+        self._viz_window = viz_window.VisualizationWindow(
+            title='GAN Visualizer - Visualization',
+            window_width=1024,
+            window_height=1024,
+            deferred_show=False  # Show immediately
+        )
+        
+        # Set up drag callback for latent manipulation
+        self._viz_window.set_drag_callback(self._on_viz_drag)
 
         # Internals.
         self._last_error_print = None
@@ -61,16 +73,31 @@ class Visualizer(imgui_window.ImguiWindow):
         if capture_dir is not None:
             self.capture_widget.path = capture_dir
 
-        # Initialize window.
+        # Initialize windows.
         self.set_position(0, 0)
+        self._viz_window.set_position(1220, 0)
+        
         self._adjust_font_size()
         self.skip_frame()  # Layout may change after first frame.
+        
+    def _on_viz_drag(self, dx, dy):
+        """Handle drag events from the visualization window"""
+        self.latent_widget.drag(dx, dy)
 
     def close(self):
+        if self._viz_window is not None:
+            self._viz_window.close()
+            self._viz_window = None
         super().close()
         if self._async_renderer is not None:
             self._async_renderer.close()
             self._async_renderer = None
+            
+    def should_close(self):
+        """Check if either window should close"""
+        main_should_close = super().should_close()
+        viz_should_close = self._viz_window is None or self._viz_window.should_close()
+        return main_should_close or viz_should_close
 
     def add_recent_pickle(self, pkl, ignore_errors=False):
         self.pickle_widget.add_recent(pkl, ignore_errors=ignore_errors)
@@ -105,83 +132,15 @@ class Visualizer(imgui_window.ImguiWindow):
             self.skip_frame()  # Layout changed.
 
     def draw_frame(self):
+        # Handle controls window
         self.begin_frame()
         self.args = dnnlib.EasyDict()
         self.button_w = self.font_size * 5
         self.label_w = round(self.font_size * 4.5)
+        self.pane_w = self.content_width - 20
 
-        # Create two separate windows that can be moved independently
-        # Controls Window
-        imgui.set_next_window_position(20, 20, imgui.FIRST_USE_EVER)
-        imgui.set_next_window_size(900, 800, imgui.FIRST_USE_EVER)
-        controls_expanded, _ = imgui.begin('Controls')
-        
-        if controls_expanded:
-            self.pane_w = imgui.get_window_width() - 20
-            # Draw widgets
-            self._draw_widgets()
-            
-        imgui.end()
-
-        # Visualization Window  
-        imgui.set_next_window_position(940, 20, imgui.FIRST_USE_EVER)
-        imgui.set_next_window_size(940, 800, imgui.FIRST_USE_EVER)
-        viz_expanded, _ = imgui.begin('Visualization')
-        
-        if viz_expanded:
-            # Get the available content area
-            content_min = imgui.get_window_content_region_min()
-            content_max = imgui.get_window_content_region_max()
-            window_pos = imgui.get_window_position()
-            
-            # Calculate content dimensions
-            content_width = content_max.x - content_min.x
-            content_height = content_max.y - content_min.y
-            
-            # Detect mouse dragging for latent manipulation
-            dragging, dx, dy = imgui_utils.drag_hidden_window('##viz_drag', 
-                                                              x=window_pos.x + content_min.x, 
-                                                              y=window_pos.y + content_min.y,
-                                                              width=content_width,
-                                                              height=content_height)
-            if dragging:
-                self.latent_widget.drag(dx, dy)
-            
-            # Display visualization
-            if 'image' in self.result:
-                if self._tex_img is not self.result.image:
-                    self._tex_img = self.result.image
-                    if self._tex_obj is None or not self._tex_obj.is_compatible(image=self._tex_img):
-                        self._tex_obj = gl_utils.Texture(image=self._tex_img, bilinear=False, mipmap=False)
-                    else:
-                        self._tex_obj.update(self._tex_img)
-                
-                # Calculate zoom to fit the image in the window
-                zoom = min(content_width / self._tex_obj.width, content_height / self._tex_obj.height)
-                zoom = np.floor(zoom) if zoom >= 1 else zoom
-                
-                # Calculate image size and position
-                img_width = self._tex_obj.width * zoom
-                img_height = self._tex_obj.height * zoom
-                img_x = (content_width - img_width) / 2
-                img_y = (content_height - img_height) / 2
-                
-                # Set cursor position and draw image using ImGui
-                imgui.set_cursor_pos([img_x, img_y])
-                imgui.image(self._tex_obj.gl_id, img_width, img_height)
-            
-            if 'error' in self.result:
-                if 'message' not in self.result:
-                    self.result.message = str(self.result.error)
-            
-            if 'message' in self.result:
-                # Center the text in the window
-                text_size = imgui.calc_text_size(self.result.message)
-                text_pos = [(content_width - text_size.x) / 2, (content_height - text_size.y) / 2]
-                imgui.set_cursor_pos(text_pos)
-                imgui.text(self.result.message)
-                
-        imgui.end()
+        # Draw the controls interface
+        self._draw_widgets()
 
         # Handle rendering after widgets have populated args
         if not self.is_skipping_frames():
@@ -199,6 +158,17 @@ class Visualizer(imgui_window.ImguiWindow):
 
         self._adjust_font_size()
         self.end_frame()
+        
+        # Handle visualization window
+        if self._viz_window is not None and not self._viz_window.should_close():
+            self._viz_window.begin_frame()
+            
+            # Render the visualization
+            image = self.result.get('image', None)
+            message = self.result.get('message', None)
+            self._viz_window.render_image(image, message)
+            
+            self._viz_window.end_frame()
     
     def _draw_widgets(self):
         """Draw all the UI widgets"""
