@@ -23,7 +23,7 @@ PORT = 65437
 class LatentWidget:
     def __init__(self, viz):
         self.viz = viz
-        self.latent = dnnlib.EasyDict(x=0, y=0, anim=False, speed=0.25)
+        self.latent = dnnlib.EasyDict(x=0, y=0, anim=False, speed=0.01)
         self.dz = np.zeros(512, dtype=np.float32)  # ← NUEVO
         self.latent_def = dnnlib.EasyDict(self.latent)
         self.step_y = 100
