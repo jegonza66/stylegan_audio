@@ -11,29 +11,10 @@ import numpy as np
 import socket
 import os
 
-# Load optimized weights if available - prioritize anti-spatial weights
-ANTI_SPATIAL_WEIGHTS_PATH = "./latent_analysis/anti_spatial_weights.npy"
-WEIGHTS_PATH = "./latent_analysis/audio_mapping_weights.npy"
-
-if os.path.exists(ANTI_SPATIAL_WEIGHTS_PATH):
-    latent_weights = np.load(ANTI_SPATIAL_WEIGHTS_PATH)
-    print(f"🎨 Loaded ANTI-SPATIAL weights from {ANTI_SPATIAL_WEIGHTS_PATH}")
-    print(f"   These prioritize stylistic changes over spatial movement!")
-    print(f"   Top weighted dimensions: {np.argsort(latent_weights)[-10:][::-1]}")
-elif os.path.exists(WEIGHTS_PATH):
-    latent_weights = np.load(WEIGHTS_PATH)
-    print(f"✅ Loaded standard latent weights from {WEIGHTS_PATH}")
-    print(f"   Top weighted dimensions: {np.argsort(latent_weights)[-10:][::-1]}")
-else:
-    latent_weights = np.ones(512)  # Default: equal weights
-    print("⚠️ No optimized weights found, using equal weighting")
-    print("   Run latent_analysis.py to generate anti-spatial weights!")
-
 buf = np.zeros(0, np.float32)
 
 HOST, PORT = "localhost", 65431
-GAIN = 5e-2
-SILENCE = 1e-4
+SILENCE = 5e-4
 
 # ---------- JACK ----------
 client = jack.Client("Audio2Latent_Optimized")
@@ -46,28 +27,27 @@ tcp.connect((HOST, PORT))
 print("✅ Conectado a", (HOST, PORT))
 
 BOOST = 50
-SMOOTH = 0.8
-prev_z = np.zeros(512, np.float32)
-
-BLOCK = 2048
+BLOCK = 256
 BANDS = 8
 n_fft = BLOCK
 ATTACK  = 1 - np.exp(-1/40)
 RELEASE = 1 - np.exp(-1/2000)
-GAIN_BAND = 0.07
+GAIN_BAND = 0.1
 GAIN_WALK = 0.001
 ROLL_STEPS = 300
+WALK_DECAY_AUDIO = 0.999    # Slow decay during audio (prevents infinite growth)
+WALK_DECAY_SILENCE = 1.0    # No decay during silence (freeze position)
 
 # Frequency-specific effect configuration
 FREQUENCY_MAPPING_MODE = "artistic"  # Options: "artistic", "natural", "experimental"
 
 # Effect intensity per frequency range (0.0 to 2.0)
-BASS_INTENSITY = 0.6      # How much bass affects the image
-MID_INTENSITY = 1.2       # How much mids affect the image  
-TREBLE_INTENSITY = 1.5    # How much treble affects the image
+BASS_INTENSITY = 1.0      # How much bass affects the image
+MID_INTENSITY = 1.0       # How much mids affect the image  
+TREBLE_INTENSITY = 1.0    # How much treble affects the image
 
 # Cross-frequency bleeding (0.0 to 1.0) - how much frequencies affect other ranges
-FREQUENCY_ISOLATION = 0.8  # Higher = more isolated frequency effects
+FREQUENCY_ISOLATION = 0.6  # Higher = more isolated frequency effects
 
 mel_fb = librosa.filters.mel(
     sr=client.samplerate,
@@ -77,6 +57,19 @@ mel_fb = librosa.filters.mel(
     fmax=16000).astype(np.float32)
 
 env = np.zeros(BANDS, np.float32)
+
+# Load optimized weights if available - prioritize anti-spatial weights
+ANTI_SPATIAL_WEIGHTS_PATH = "./latent_analysis/anti_spatial_weights.npy"
+WEIGHTS_PATH = "./latent_analysis/audio_mapping_weights.npy"
+
+if os.path.exists(WEIGHTS_PATH):
+    latent_weights = np.load(WEIGHTS_PATH)
+    print(f"✅ Loaded standard latent weights from {WEIGHTS_PATH}")
+    print(f"   Top weighted dimensions: {np.argsort(latent_weights)[-10:][::-1]}")
+else:
+    latent_weights = np.ones(512)  # Default: equal weights
+    print("⚠️ No optimized weights found, using equal weighting")
+    print("   Run latent_analysis.py to generate anti-spatial weights!")
 
 # Create frequency-specific weighted matrix
 # Different frequency bands will affect different types of latent dimensions
@@ -109,8 +102,8 @@ def apply_frequency_mapping(R, mode="artistic"):
     
     if mode == "artistic":
         # Artistic mode: Clear separation, visually pleasing
-        bass_weights =   [0.8, 0.2, 0.1]  # [global, color, detail]
-        mid_weights =    [0.1, 1.5, 0.6]  # Focus on colors/style
+        bass_weights =   [0.8, 1.2, 0.1]  # [global, color, detail]
+        mid_weights =    [0.8, 1.5, 0.6]  # Focus on colors/style
         treble_weights = [0.05, 0.7, 2.0] # Focus on fine details
         
     elif mode == "natural":
@@ -172,9 +165,9 @@ def process(frames):
         amp = np.sqrt(np.mean(chunk**2) + 1e-12)
 
         if amp < SILENCE:
-            walk *= 0.98
+            walk *= WALK_DECAY_SILENCE  # Freeze during silence
             env *= 0.995
-            z = np.zeros(512, np.float32)
+            z = walk.copy()  # Use current walk position, not zeros
         else:
             spectrum = np.abs(np.fft.rfft(chunk * np.hanning(BLOCK), n=n_fft))
             band_energy = mel_fb @ spectrum
@@ -209,10 +202,10 @@ def process(frames):
                 walk_increment[HIGH_FREQ_DIMS] *= (1 + treble_energy * 1.5)
             
             walk += walk_increment
-            walk *= 0.999
+            walk *= WALK_DECAY_AUDIO  # Bounded during audio
             
             frame_count += 1
-            if frame_count % ROLL_STEPS == 0:
+            if ROLL_STEPS and frame_count % ROLL_STEPS == 0:
                 walk = np.roll(walk, 1)
 
             z = np.clip(walk + delta_z, -1, 1).astype(np.float32)
@@ -220,8 +213,6 @@ def process(frames):
 
             # Apply final weighting to emphasize impactful dimensions
             z *= latent_weights
-
-            prev_z = z
 
         try:
             tcp.sendall(z.tobytes())
